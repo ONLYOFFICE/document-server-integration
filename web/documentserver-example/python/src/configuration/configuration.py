@@ -170,6 +170,7 @@ class ConfigurationManager:
             'sk': 'Slovak',
             'sl': 'Slovenian',
             'es': 'Spanish',
+            'es-MX': 'Spanish (Mexico)',
             'sv': 'Swedish',
             'th': 'Thai',
             'tr': 'Turkish',
