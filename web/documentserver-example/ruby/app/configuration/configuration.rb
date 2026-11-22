@@ -196,6 +196,7 @@ class ConfigurationManager
       sl: 'Slovenian',
       es: 'Spanish',
       sv: 'Swedish',
+      th: 'Thai',
       tr: 'Turkish',
       uk: 'Ukrainian',
       ur: 'Urdu',
