@@ -38,6 +38,7 @@ class LanguageRepository
         'en-GB' => 'English (United Kingdom)',
         'fi' => 'Finnish',
         'fr' => 'French',
+        'fr-CA' => 'French (Canada)',
         'gl' => 'Galego',
         'de' => 'German',
         'el' => 'Greek',
