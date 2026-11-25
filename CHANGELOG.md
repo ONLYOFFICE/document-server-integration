@@ -29,7 +29,7 @@
 - update insertImage formats
 - new mobile index page view
 - update action icons
-- th, es-MX, fr-CA skin languages
+- th, es-MX, fr-CA, et skin languages
 
 ## 1.15.0
 - nodejs: added AI Auto Fill Plugin

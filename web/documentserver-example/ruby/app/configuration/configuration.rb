@@ -169,6 +169,7 @@ class ConfigurationManager
       da: 'Danish',
       nl: 'Dutch',
       'en-GB': 'English (United Kingdom)',
+      et: 'Estonian',
       fi: 'Finnish',
       fr: 'French',
       'fr-CA': 'French (Canada)',
