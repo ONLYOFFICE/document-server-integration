@@ -136,17 +136,30 @@ exports.registerRoutes = function registerRoutes(app) {
         fileName = req.DocManager.requestEditnew(req.params.id, fileName, user);
       }
 
+      const actionUrl = utils.getActionUrl(
+        req.DocManager.getServerUrl(true),
+        req.DocManager.curUserHostAddress(),
+        action,
+        fileName,
+      );
+      const token = 'test';
+      const tokenTtl = Date.now() + 1000 * 60 * 60 * 10;
+      const params = getCustomWopiParams(req.query);
+
+      // imagepreview returns a picture, not an editor page, so open it directly instead of posting into a frame
+      if (action && action.name === 'imagepreview') {
+        res.redirect(`${actionUrl}${params.actionParams}`
+          + `&access_token=${encodeURIComponent(`${token}${params.tokenParams}`)}`
+          + `&access_token_ttl=${tokenTtl}`);
+        return;
+      }
+
       // render wopiAction template with the parameters specified
       res.render('wopiAction', {
-        actionUrl: utils.getActionUrl(
-          req.DocManager.getServerUrl(true),
-          req.DocManager.curUserHostAddress(),
-          action,
-          fileName,
-        ),
-        token: 'test',
-        tokenTtl: Date.now() + 1000 * 60 * 60 * 10,
-        params: getCustomWopiParams(req.query),
+        actionUrl,
+        token,
+        tokenTtl,
+        params,
         favIconUrl: action.favIconUrl,
       });
     } catch (ex) {
