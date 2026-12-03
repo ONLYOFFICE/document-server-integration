@@ -305,6 +305,14 @@ app.get('/history', async (req, res) => {
 });
 
 app.post('/upload', async (req, res) => { // define a handler for uploading files
+  // the body of any other type is already consumed by the body parsers and the form would wait for it forever
+  if (!req.is('multipart/form-data')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.write('{ "error": "Request must be multipart/form-data" }');
+    res.end();
+    return;
+  }
+
   req.DocManager = new DocManager(req, res);
   req.DocManager.storagePath(''); // mkdir if not exist
 
@@ -328,7 +336,7 @@ app.post('/upload', async (req, res) => { // define a handler for uploading file
       return;
     }
 
-    const file = files.uploadedFile[0];
+    const [file] = files.uploadedFile || [];
 
     if (file === undefined) { // if file parameter is undefined
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -379,16 +387,17 @@ app.post('/upload', async (req, res) => { // define a handler for uploading file
   });
 });
 
-app.post('/create', (req, res) => {
+app.post('/create', async (req, res) => {
   const { title } = req.body;
   const fileUrl = req.body.url;
 
+  // an exception in the async handler would crash the process, so every error goes to the response
   try {
     req.DocManager = new DocManager(req, res);
 
-    if (urlModule.parse(fileUrl).host !== urlModule.parse(req.DocManager.getSiteUrl(siteUrl)).host) {
+    if (!req.DocManager.isDocumentServerFileUrl(fileUrl)) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.write(JSON.stringify({ error: 'File domain is incorrect' }));
+      res.write(JSON.stringify({ error: 'File url is incorrect' }));
       res.end();
       return;
     }
@@ -399,32 +408,33 @@ app.post('/create', (req, res) => {
     const userAddress = req.DocManager.curUserHostAddress();
     req.DocManager.historyPath(fileName, userAddress, true);
 
-    urllib.request(fileUrl, { method: 'GET' }, async (err, data) => {
-      // check if the file size exceeds the maximum file size
-      if ((await documentService.config(req.DocManager)).limits.maxFileSize < data.length || data.length <= 0) {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.write(JSON.stringify({ error: 'File size is incorrect' }));
-        res.end();
-        return;
-      }
+    const { status, data } = await urllib.request(fileUrl, { method: 'GET' });
+    if (status !== 200) throw new Error(`Document editing service returned status: ${status}`);
 
-      const exts = await fileUtility.getSuppotredExtensions(req.DocManager); // all the supported file extensions
-      const curExt = fileUtility.getFileExtension(fileName, true);
-
-      if (exts.indexOf(curExt) === -1 || (await fileUtility.getFormatActions(req.DocManager, curExt)).length === 0) {
-        // and write the error status and message to the response
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.write(JSON.stringify({ error: 'File type is not supported' }));
-        res.end();
-        return;
-      }
-
-      fileSystem.writeFileSync(req.DocManager.storagePath(fileName), data);
-
+    // check if the file size exceeds the maximum file size
+    if ((await documentService.config(req.DocManager)).limits.maxFileSize < data.length || data.length <= 0) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.write(JSON.stringify({ file: fileName }));
+      res.write(JSON.stringify({ error: 'File size is incorrect' }));
       res.end();
-    });
+      return;
+    }
+
+    const exts = await fileUtility.getSuppotredExtensions(req.DocManager); // all the supported file extensions
+    const curExt = fileUtility.getFileExtension(fileName, true);
+
+    if (exts.indexOf(curExt) === -1 || (await fileUtility.getFormatActions(req.DocManager, curExt)).length === 0) {
+      // and write the error status and message to the response
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.write(JSON.stringify({ error: 'File type is not supported' }));
+      res.end();
+      return;
+    }
+
+    fileSystem.writeFileSync(req.DocManager.storagePath(fileName), data);
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.write(JSON.stringify({ file: fileName }));
+    res.end();
   } catch (e) {
     res.status(500);
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -763,50 +773,51 @@ app.post('/reference', (req, res) => { // define a handler for renaming file
 });
 
 app.put('/restore', async (req, res) => { // define a handler for restore file version
-  const { fileName, version, url } = req.body;
-  const result = {};
-  if (fileName) {
+  const { version, url } = req.body;
+  const result = { success: false };
+
+  // an exception in the async handler would crash the process, so every error goes to the response
+  try {
+    const fileName = fileUtility.getFileName(req.body.fileName);
+    if (!fileName) throw new Error('Filename is empty');
+
     req.DocManager = new DocManager(req, res);
     const userAddress = req.DocManager.curUserHostAddress();
-    const key = req.DocManager.getKey(fileName);
     const filePath = req.DocManager.storagePath(fileName, userAddress);
+    if (!fileSystem.existsSync(filePath)) throw new Error('File does not exist');
+
     const historyPath = req.DocManager.historyPath(fileName, userAddress);
+    if (!historyPath) throw new Error('File has no history');
+
+    const key = req.DocManager.getKey(fileName);
+    const fileExt = fileUtility.getFileExtension(fileName);
     const newVersion = req.DocManager.countVersion(historyPath) + 1;
-    const newVersionPath = path.join(`${historyPath}`, `${newVersion}`);
+    const newVersionPath = path.join(historyPath, `${newVersion}`);
+
+    let data;
     if (url) {
-      const { status, data } = await urllib.request(url, { method: 'GET' });
-      if (status === 200) {
-        req.DocManager.createDirectory(newVersionPath);
-        req.DocManager.copyFile(
-          filePath,
-          path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),
-        );
-        fileSystem.writeFileSync(path.join(`${newVersionPath}`, 'key.txt'), key);
-        fileSystem.writeFileSync(filePath, data);
-        result.success = true;
-      } else {
-        result.success = false;
-        result.error = `Document editing service returned status: ${status}`;
+      if (!req.DocManager.isDocumentServerFileUrl(url)) throw new Error('File url is incorrect');
+
+      const response = await urllib.request(url, { method: 'GET' });
+      if (response.status !== 200) {
+        throw new Error(`Document editing service returned status: ${response.status}`);
       }
+      ({ data } = response);
     } else {
-      const versionPath = path.join(`${historyPath}`, `${version}`, `prev${fileUtility.getFileExtension(fileName)}`);
-      if (fileSystem.existsSync(versionPath)) {
-        req.DocManager.createDirectory(newVersionPath);
-        req.DocManager.copyFile(
-          filePath,
-          path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),
-        );
-        fileSystem.writeFileSync(path.join(`${newVersionPath}`, 'key.txt'), key);
-        req.DocManager.copyFile(versionPath, filePath);
-        result.success = true;
-      } else {
-        result.success = false;
-        result.error = 'Version path does not exists';
+      const versionNumber = Number(version);
+      if (!Number.isInteger(versionNumber) || versionNumber < 1 || versionNumber >= newVersion) {
+        throw new Error('Version path does not exists');
       }
+      data = fileSystem.readFileSync(path.join(historyPath, `${versionNumber}`, `prev${fileExt}`));
     }
-  } else {
-    result.success = false;
-    result.error = 'Filename is empty';
+
+    req.DocManager.createDirectory(newVersionPath);
+    req.DocManager.copyFile(filePath, path.join(newVersionPath, `prev${fileExt}`));
+    fileSystem.writeFileSync(path.join(newVersionPath, 'key.txt'), key);
+    fileSystem.writeFileSync(filePath, data);
+    result.success = true;
+  } catch (e) {
+    result.error = e.message;
   }
 
   res.writeHead(200, { 'Content-Type': 'application/json' });
