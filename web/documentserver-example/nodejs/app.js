@@ -364,9 +364,9 @@ app.post('/create', (req, res) => {
   try {
     req.DocManager = new DocManager(req, res);
 
-    if (urlModule.parse(fileUrl).host !== urlModule.parse(req.DocManager.getSiteUrl(siteUrl)).host) {
+    if (!req.DocManager.isDocumentServerFileUrl(fileUrl)) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.write(JSON.stringify({ error: 'File domain is incorrect' }));
+      res.write(JSON.stringify({ error: 'File url is incorrect' }));
       res.end();
       return;
     }
@@ -752,7 +752,10 @@ app.put('/restore', async (req, res) => { // define a handler for restore file v
     const historyPath = req.DocManager.historyPath(fileName, userAddress);
     const newVersion = req.DocManager.countVersion(historyPath) + 1;
     const newVersionPath = path.join(`${historyPath}`, `${newVersion}`);
-    if (url) {
+    if (url && !req.DocManager.isDocumentServerFileUrl(url)) {
+      result.success = false;
+      result.error = 'File url is incorrect';
+    } else if (url) {
       const { status, data } = await urllib.request(url, { method: 'GET' });
       if (status === 200) {
         req.DocManager.createDirectory(newVersionPath);
