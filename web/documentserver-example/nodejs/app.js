@@ -29,7 +29,6 @@ const config = require('config');
 const mime = require('mime');
 const { pipeline } = require('stream');
 const urllib = require('urllib');
-const urlModule = require('url');
 const { emitWarning } = require('process');
 const DocManager = require('./helpers/docManager');
 const documentService = require('./helpers/documentService');
@@ -738,8 +737,7 @@ app.post('/reference', (req, res) => { // define a handler for renaming file
       return;
     }
 
-    const urlObj = urlModule.parse(req.body.link, true);
-    fileName = urlObj.query.fileName;
+    fileName = new URL(req.body.link).searchParams.get('fileName');
     if (!req.DocManager.existsSync(req.DocManager.storagePath(fileName))) {
       result({ error: 'File is not exist' });
       return;

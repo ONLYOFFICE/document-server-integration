@@ -17,7 +17,6 @@
  */
 
 const config = require('config');
-const urlModule = require('url');
 const urllib = require('urllib');
 const xmlParser = require('fast-xml-parser');
 const he = require('he');
@@ -35,10 +34,8 @@ const requestDiscovery = async function requestDiscovery(DocManager) {
     const actions = [];
     let proofKey = null;
 
-    // parse url to allow request by relative url after
-    // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
     urllib.request(
-      urlModule.parse(uri),
+      uri,
       {
         method: 'GET',
       },

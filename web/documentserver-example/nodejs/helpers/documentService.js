@@ -17,7 +17,6 @@
  */
 
 // get all the necessary values and modules
-const urlModule = require('url');
 const urllib = require('urllib');
 const jwt = require('jsonwebtoken');
 const configServer = require('config').get('server');
@@ -206,10 +205,8 @@ documentService.getConvertedUri = async function getConvertedUri(
     params.token = documentService.getToken(params); // get token and save it to the parameters
   }
 
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
   urllib.request(
-    urlModule.parse(uri),
+    uri,
     {
       method: 'POST',
       headers,
@@ -240,7 +237,7 @@ documentService.convertFile = async function convertFile(
     .replace(/\/+/g, '/');
 
   urllib.request(
-    urlModule.parse(url.href),
+    url.href,
     {
       method: 'POST',
       files: {
@@ -373,10 +370,8 @@ documentService.commandRequest = async function commandRequest(
     params.token = documentService.getToken(params);
   }
 
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
   urllib.request(
-    urlModule.parse(uri),
+    uri,
     {
       method: 'POST',
       headers,
@@ -408,8 +403,8 @@ documentService.checkJwtHeader = async function checkJwtHeader(req) {
 
 // get jwt token using url information
 documentService.fillJwtByUrl = function fillJwtByUrl(uri, optDataObject) {
-  const parseObject = urlModule.parse(uri, true); // get parse object from the url
-  const payload = { query: parseObject.query, payload: optDataObject }; // create payload object
+  const query = Object.fromEntries(new URL(uri).searchParams); // get query parameters from the url
+  const payload = { query, payload: optDataObject }; // create payload object
 
   const options = { algorithm: cfgSignatureSecretAlgorithmRequest, expiresIn: cfgSignatureSecretExpiresIn };
   // sign token with given data using signature secret and options parameters
