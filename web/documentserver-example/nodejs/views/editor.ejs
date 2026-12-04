@@ -1,4 +1,4 @@
-<%#
+﻿<%#
  (c) Copyright Ascensio System SIA 2026
 
  Licensed under the Apache License, Version 2.0 (the "License");
@@ -474,14 +474,6 @@
                 config.events.onRequestHistoryClose = onRequestHistoryClose;
                 config.events.onRequestRestore = onRequestRestore;
             }
-        }
-
-        try {
-            var oformParam = new URL(window.location).searchParams.get("oform");
-        } catch (e) {}
-        if (oformParam == "false") {
-            config.document.options = config.document.options || {};
-            config.document.options["oform"] = false;
         }
 
         var connectEditor = function () {
