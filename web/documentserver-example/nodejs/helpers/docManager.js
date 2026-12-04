@@ -45,7 +45,7 @@ DocManager.prototype.existsSync = function existsSync(directory) {
 // create a new directory if it doesn't exist
 DocManager.prototype.createDirectory = function createDirectory(directory) {
   if (!this.existsSync(directory)) {
-    fileSystem.mkdirSync(directory);
+    fileSystem.mkdirSync(directory, { recursive: true });
   }
 };
 
