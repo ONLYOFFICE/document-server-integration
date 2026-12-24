@@ -45,7 +45,7 @@ DocManager.prototype.existsSync = function existsSync(directory) {
 // create a new directory if it doesn't exist
 DocManager.prototype.createDirectory = function createDirectory(directory) {
   if (!this.existsSync(directory)) {
-    fileSystem.mkdirSync(directory);
+    fileSystem.mkdirSync(directory, { recursive: true });
   }
 };
 
@@ -204,6 +204,28 @@ DocManager.prototype.getSiteUrl = function getSiteUrl(siteUrl) {
     absSiteUrl = this.getServerHost() + siteUrl;
   }
   return absSiteUrl;
+};
+
+// check that the url points to a file in the document editing service cache
+// the host from the request headers can't be trusted, so the path must match the cache location as well
+DocManager.prototype.isDocumentServerFileUrl = function isDocumentServerFileUrl(fileUrl) {
+  let url;
+  let pathname;
+  try {
+    url = new URL(fileUrl);
+    pathname = decodeURIComponent(url.pathname);
+  } catch (e) {
+    return false;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.host !== new URL(this.getSiteUrl(configServer.get('siteUrl'))).host) return false;
+
+  // reject encoded dot segments, the web server would resolve them after decoding
+  if (pathname.split(/[/\\]/).some((segment) => segment === '.' || segment === '..')) return false;
+  if (!pathname.includes('/cache/files/')) return false;
+
+  return url.searchParams.has('md5') && url.searchParams.has('expires');
 };
 
 // get protocol from the request
